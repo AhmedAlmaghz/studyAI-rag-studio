@@ -1,0 +1,71 @@
+npm notice run ٍStudyAI-Yemen@v1.1.5 build
+npm notice run next build
+▲ Next.js 16.2.6 (Turbopack)
+- Environments: .env
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+Turbopack build encountered 1 warnings:
+./next.config.ts
+Encountered unexpected file in NFT list
+A file was traced that indicates that the whole project was traced unintentionally. Somewhere in the import trace below, there are:
+- filesystem operations (like path.join, path.resolve or fs.readFile), or
+- very dynamic requires (like require('./' + foo)).
+To resolve this, you can
+- remove them if possible, or
+- only use them in development, or
+- make sure they are statically scoped to some subfolder: path.join(process.cwd(), 'data', bar), or
+- add ignore comments: path.join(/*turbopackIgnore: true*/ process.cwd(), bar)
+
+Import trace:
+  App Route:
+    ./next.config.ts
+    ./src/lib/firebase.ts
+    ./src/app/api/health/route.ts
+
+
+✓ Compiled successfully in 3.0min
+  Running TypeScript ...
+  Finished TypeScript in 2.2min ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/5) ...
+  Generating static pages using 3 workers (1/5) 
+  Generating static pages using 3 workers (2/5) 
+  Generating static pages using 3 workers (3/5) 
+✓ Generating static pages using 3 workers (5/5) in 2.3s
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api/books/[id]
+├ ƒ /api/books/[id]/node
+├ ƒ /api/books/[id]/publish
+├ ƒ /api/books/[id]/remediate
+├ ƒ /api/books/exists
+├ ƒ /api/health
+├ ƒ /api/jobs/drift
+├ ƒ /api/jobs/reembed
+├ ƒ /api/jobs/retention
+├ ƒ /api/qa/[id]
+├ ƒ /api/schema-migration
+├ ƒ /api/search
+├ ƒ /api/seed
+├ ƒ /api/settings
+├ ƒ /api/settings/test
+├ ƒ /api/settings/test-gemini
+├ ƒ /api/upload
+├ ƒ /architecture
+├ ƒ /books
+├ ƒ /books/[id]
+├ ○ /login
+├ ○ /search
+├ ƒ /settings
+└ ○ /upload
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

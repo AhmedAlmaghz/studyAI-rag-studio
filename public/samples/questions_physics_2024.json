@@ -1,0 +1,114 @@
+{
+    "subject_id": "subj_physics",
+    "subject_name": "الفيزياء",
+    "subject_code": "PHY",
+    "sections": [
+        {
+            "id": "sec_phy_u1",
+            "title": "الوحدة الأولى: الحركة الدائرية والتصادمات",
+            "order_index": 1
+        },
+        {
+            "id": "sec_phy_u2",
+            "title": "الوحدة الثانية: الشغل والطاقة",
+            "order_index": 2
+        }
+    ],
+    "questions": [
+        {
+            "id": "q_phy_2024_001",
+            "subject_id": "subj_physics",
+            "section_id": "sec_phy_u1",
+            "question_text": "يقاس الزخم الزاوي في النظام الدولي للوحدات بـ:",
+            "options": [
+                "كجم . م / ث",
+                "كجم . م² / ث",
+                "نيوتن . م",
+                "جول . ث²"
+            ],
+            "correct_option_index": 1,
+            "explanation": "الزخم الزاوي L = I × ω وحدته kg·m²/s بناءً على قانون القصور الذاتي والسرعة الزاوية.",
+            "difficulty": "EASY",
+            "year": 2024,
+            "term_name": "الدور الأول",
+            "is_ministerial": true,
+            "tags": "وحدات_القياس,الزخم_الزاوي"
+        },
+        {
+            "id": "q_phy_2024_002",
+            "subject_id": "subj_physics",
+            "section_id": "sec_phy_u1",
+            "question_text": "إذا تضاعفت السرعة الزاوية لجسم يدور في مسار دائري مع ثبات نصف القطر، فإن القوة الجاذبة المركزية:",
+            "options": [
+                "تتضاعف مرتين",
+                "تزداد إلى 4 أضعاف",
+                "تقل إلى النصف",
+                "تبقى ثابتة"
+            ],
+            "correct_option_index": 1,
+            "explanation": "القوة الجاذبة المركزية تتناسب طردياً مع مربع السرعة الزاوية F = m·ω²·r، فعند مضاعفة ω تزداد F بمقدار 2² = 4 أضعاف.",
+            "difficulty": "MEDIUM",
+            "year": 2024,
+            "term_name": "الدور الأول",
+            "is_ministerial": true,
+            "tags": "الحركة_الدائرية,القوة_المركزية"
+        },
+        {
+            "id": "q_phy_2024_003",
+            "subject_id": "subj_physics",
+            "section_id": "sec_phy_u1",
+            "question_text": "عند تصادم جسمين ارتداديين (مرنين) في بعد واحد، فإن:",
+            "options": [
+                "الزخم فقط محفوظ",
+                "الطاقة الحركية فقط محفوظة",
+                "الزخم والطاقة الحركية محفوظان معاً",
+                "لا شيء مما سبق"
+            ],
+            "correct_option_index": 2,
+            "explanation": "في التصادم المرن (الارتدادي) في بعد واحد، يُحفظ كل من الزخم الخطي والطاقة الحركية.",
+            "difficulty": "HARD",
+            "year": 2024,
+            "term_name": "الدور الثاني",
+            "is_ministerial": true,
+            "tags": "التصادمات,الزخم"
+        },
+        {
+            "id": "q_phy_2024_004",
+            "subject_id": "subj_physics",
+            "section_id": "sec_phy_u2",
+            "question_text": "الشغل المبذول على جسم بواسطة قوة ثابتة يساوي:",
+            "options": [
+                "مقدار القوة × الزمن",
+                "مقدار القوة × الإزاحة × جتا الزاوية بينهما",
+                "الكتلة × التسارع",
+                "الطاقة الحركية فقط"
+            ],
+            "correct_option_index": 1,
+            "explanation": "الشغل = F · d · cos(θ)، وهو حاصل ضرب القوة في الإزاحة في جيب تمام الزاوية بينهما.",
+            "difficulty": "EASY",
+            "year": 2024,
+            "term_name": "الدور الأول",
+            "is_ministerial": true,
+            "tags": "الشغل,الطاقة"
+        },
+        {
+            "id": "q_phy_2024_005",
+            "subject_id": "subj_physics",
+            "section_id": "sec_phy_u2",
+            "question_text": "إذا بُذل شغل مقداره 200 جول على جسم ليكتسب طاقة حركية، فإن التغير في طاقته الحركية يساوي:",
+            "options": [
+                "100 جول",
+                "200 جول",
+                "400 جول",
+                "0 جول"
+            ],
+            "correct_option_index": 1,
+            "explanation": "طبقاً لنظرية الشغل-الطاقة: ΔKE = W = 200 جول.",
+            "difficulty": "EASY",
+            "year": 2024,
+            "term_name": "الدور الأول",
+            "is_ministerial": true,
+            "tags": "الشغل,الطاقة_الحركية"
+        }
+    ]
+}
