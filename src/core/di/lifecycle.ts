@@ -1,0 +1,1 @@
+export type Lifecycle = "singleton" | "transient" | "request";

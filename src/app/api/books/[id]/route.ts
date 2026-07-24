@@ -1,18 +1,7 @@
-import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
-import { deleteBook } from "@/lib/service";
-
-export const dynamic = "force-dynamic";
-
-/** Delete a book and all its versions/nodes/chunks. */
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  try {
-    await deleteBook(id);
-    revalidatePath("/");
-    revalidatePath("/books");
-    return NextResponse.json({ ok: true });
-  } catch (e) {
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
-  }
-}
+/**
+ * Re-export shim — the book detail API route handler now lives at
+ * `@/features/review/api/books/[id]/route`. Importing the handler
+ * from here keeps the App Router route mounted at `/api/books/[id]`
+ * while all real logic lives in the feature module.
+ */
+export { GET } from "@/features/review/api/books/[id]/route";

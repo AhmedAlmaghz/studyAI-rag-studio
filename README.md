@@ -1,258 +1,245 @@
-# استوديو معالجة المناهج — Curriculum Processing Studio
+# استوديو معالجة المناهج — Curriculum Processing RAG Studio
 
-أداة إدارية داخلية لقراءة ملفات مناهج بصيغة **Markdown**، تحليلها هيكلياً بالذكاء الاصطناعي، التحقق من جودتها، ثم حفظها **جاهزة للإنتاج** (Firestore) لتُستهلك لاحقاً من تطبيق أندرويد منفصل عبر نظام **RAG هجين**.
+> **أداة إدارية داخلية** لاستقبال ملفات المناهج بصيغة Markdown، تحليلها بالذكاء الاصطناعي، التحقق من جودتها، ثم حفظها **جاهزة للإنتاج** (Firestore) لتُستهلك لاحقاً عبر نظام **RAG هجين** (Keyword + Vector + RRF).
+>
+> لا يحتوي التطبيق على أي واجهة دردشة أو طالب — فقط **لوحات إدارة** للمعالجة والمراجعة والنشر.
 
-> لا يحتوي التطبيق على أي واجهة دردشة أو طالب — فقط أدوات إدارية للمعالجة والمراجعة والنشر.
+> **Internal admin studio** for ingesting Markdown curriculum files, validating them with AI, and publishing them as production-grade Firestore records that a downstream **hybrid RAG** application consumes.
 
 ---
 
-## المكدس التقني
+## ✨ المعمارية الجديدة (New Architecture)
 
-| الطبقة | التقنية |
+هذا المستودع يتبع نمط **Modular Monolith — Feature-Based** بدلاً من الطبقات الأفقية التقليدية. كل ميزة (`feature`) تملك طبقاتها الأربع الخاصة (`core → data → domain → ui`) ولا تتواصل إلا عبر واجهات معلنة صريحة. النتيجة: **عزل مكافئ للخدمات المصغرة** مع **بساطة تشغيلية للوحيد**.
+
+This codebase uses a **Modular Monolith — Feature-Based** architecture. Each feature owns its own four internal layers and only talks to other features through explicitly declared interfaces. You get the **isolation of microservices** with the **operational simplicity of a monolith**.
+
+📚 للمعمارية الكاملة: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) • للهيكل التفصيلي: [`docs/STRUCTURE.md`](docs/STRUCTURE.md)
+
+---
+
+## 🧱 المكدس التقني (Tech Stack)
+
+| الطبقة / Layer | التقنية / Tech |
 |---|---|
-| الواجهة/الخادم | Next.js (App Router) + TypeScript |
-| قاعدة البيانات | **SQLite للتطوير المحلي** · **PostgreSQL للإنتاج** (Drizzle ORM) |
-| التخزين الإنتاجي (RAG) | Firebase Admin SDK → Firestore + Vector Search |
-| تحليل Markdown | `unified` / `remark-parse` / `mdast` |
-| النموذج اللغوي | Gemini API (الإثراء الدلالي) |
-| التضمين | **`gemini-embedding-2`** · `output_dimensionality=1536` · `RETRIEVAL_DOCUMENT` |
-| التحقق | Zod (مخططات صارمة لكل عقدة/مقطع) |
+| الواجهة والخادم / Frontend & Server | **Next.js 16** (App Router) + **React 19** + **TypeScript 5.9** |
+| قاعدة البيانات / Database | **SQLite** (تطوير محلي) · **PostgreSQL** (إنتاج) عبر **Drizzle ORM** |
+| التخزين الإنتاجي / Production Store | **Firebase Admin SDK** → Firestore + Vector Search |
+| تحليل Markdown | `unified` · `remark-parse` · `mdast-util-to-string` |
+| النموذج اللغوي / LLM | **Gemini API** (`gemini-2.5-flash` افتراضياً) |
+| التضمين / Embeddings | **`gemini-embedding-2`** · `output_dimensionality=1536` |
+| التحقق / Validation | **Zod** (مخططات صارمة) |
+| مصادقة / Auth | `firebase-admin` (optional) + Edge middleware |
 
 ---
 
-## البدء السريع
+## 🗂️ بنية المجلدات (Folder Layout)
+
+```
+src/
+├── core/                # ━━ الطبقة الأساسية ━━ Cross-cutting primitives
+│   ├── types/           #    Branded IDs, Result<T,E>
+│   ├── errors/          #    AppError, FeatureDisabledError
+│   ├── logger/          #    Structured logger
+│   ├── config/          #    env (zod), embedding.config
+│   ├── feature-flags/   #    registry + manifests + types
+│   └── di/              #    container + tokens + lifecycle
+│
+├── shared/              # ━━ البنية التحتية المشتركة ━━ Shared infra adapters
+│   ├── db/              #    Drizzle client + schema (sqlite/pg)
+│   ├── storage/         #    Firestore / Postgres / SQLite repository
+│   ├── ai/              #    Gemini client + probe
+│   ├── auth/            #    Session helpers
+│   ├── ui/              #    Shared UI primitives
+│   └── util/            #    uuid, nowIso, markdown, ranking
+│
+├── features/            # ━━ 9 ميزات مستقلة ━━ 9 independent modules
+│   ├── auth/            #    Identity & login gate
+│   ├── ingestion/       #    5-stage pipeline (parse→enrich→build→embed→validate)
+│   ├── curriculum/      #    Fast-track import of simplified curricula
+│   ├── question-bank/   #    MoE-style question import & management
+│   ├── review/          #    Book review, edit, publish, remediation
+│   ├── qa/              #    Retrieval-quality harness (hit-rate@5, MRR)
+│   ├── search/          #    Hybrid search (keyword + vector + RRF)
+│   ├── settings/        #    Runtime settings + AI key probe
+│   └── storage-admin/   #    Drift scan, re-embed, retention, FTS migration
+│
+└── app/                 # ━━ Next.js App Router (thin) ━━
+    ├── page.tsx         #    Dashboard
+    ├── upload/          #    → features/ingestion/ui/upload-page
+    ├── books/           #    → features/review/ui
+    ├── search/          #    → features/search/ui
+    ├── settings/        #    → features/settings/ui
+    ├── curriculum/      #    → features/curriculum/ui
+    ├── question-bank/   #    → features/question-bank/ui
+    ├── login/           #    → features/auth/ui
+    ├── architecture/    #    In-app architecture browser
+    └── api/             #    Thin handlers → features/*/api/*
+```
+
+> الـ [`app/`](src/app/) directory **رفيع جداً** — كل المنطق في الـ `features/`. المجلدات الـ `lib/` و `db/` المتبقية هي **طبقة توافق قديم** أثناء الهجرة.
+
+---
+
+## 🧩 قائمة الميزات (Feature Inventory)
+
+كل ميزة تملك [`README.md`](src/features/) خاص بها، [`manifest.ts`](src/core/feature-flags/manifests.ts)، ومجلدات الطبقات الأربع.
+
+| # | الميزة / Feature | الوصف / Description | Default | README |
+|---|---|---|---|---|
+| 1 | **ingestion** | استقبال Markdown + خط أنابيب من 5 مراحل → حفظ في المخزن | `enabled` | [`README`](src/features/ingestion/README.md) |
+| 2 | **curriculum** | رفع سريع لمنهج مبسّط (frontmatter + lessons) | `enabled` | [`README`](src/features/curriculum/README.md) |
+| 3 | **question-bank** | استيراد وإدارة بنك الأسئلة الوزارية | `enabled` | [`README`](src/features/question-bank/README.md) |
+| 4 | **review** | لوحة مراجعة الكتاب + نشر + محرك إصلاح | `enabled` | [`README`](src/features/review/README.md) |
+| 5 | **qa** | تقييم جودة الاسترجاع (50 سؤال/كتاب، hit-rate@5 + MRR) | `enabled` | [`README`](src/features/qa/README.md) |
+| 6 | **search** | بحث هجين (keyword + semantic + RRF) | `enabled` | [`README`](src/features/search/README.md) |
+| 7 | **settings** | إدارة الإعدادات، اختبار مفاتيح الـ AI، اختيار backend | `enabled` | [`README`](src/features/settings/README.md) |
+| 8 | **auth** | بوابة دخول فريق المحتوى (`ADMIN_PASSWORD` فقط) | `enabled` | [`README`](src/features/auth/README.md) |
+| 9 | **storage** | إدارة التخزين (drift scan, re-embed, retention, FTS migration) | `enabled` | [`README`](src/features/storage-admin/README.md) |
+
+### الاعتماديات بين الميزات (Inter-feature DAG)
+
+```
+question-bank ─┐
+curriculum    ─┤
+settings      ─┼─→ (leaf / independent)
+search        ─┤
+ingestion     ─┘
+                    │
+                    ▼
+                 review ◀── auth (independent)
+                    │
+                    ▼
+                 qa
+                    │
+                    ▼
+              storage-admin
+```
+
+- **لا حلقات** (no cycles) — التبعيات اتجاهية دائماً.
+- الميزات **تقرأ من `shared/`** فقط للتخزين والذكاء الاصطناعي.
+- الميزات **تتواصل** عبر [`TOKENS`](src/core/di/tokens.ts) في حاوية DI.
+
+---
+
+## 🚀 التشغيل السريع (Quick Start)
 
 ### 1) التطوير المحلي (SQLite — صفر إعدادات)
 
-افتراضياً يعمل التطبيق على ملف SQLite محلي دون أي إعداد:
-
 ```bash
+git clone <repo>
+cd curriculum-processing-rag-studio
 npm install
-npm run dev          # ينشئ local.db تلقائياً عند أول تشغيل
+cp .env.example .env.local        # اختياري — يعمل بدونه
+npm run dev                       # http://localhost:3000
 ```
 
-افتح المتصفح على المنفذ الافتراضي، واضغط **«تحميل بيانات تجريبية»** في لوحة التحكم لمعالجة كتاب الرياضيات النموذجي، أو ارفع ملف `.md` من صفحة **الرفع**.
+التطبيق ينشئ `local.db` تلقائياً عند أول تشغيل. اضغط **«تحميل بيانات تجريبية»** من لوحة التحكم لمعالجة كتاب الرياضيات النموذجي.
 
-### 2) الإنتاج (PostgreSQL)
+### 2) الإنتاج (PostgreSQL + Firestore)
 
 ```bash
-DATABASE_DIALECT=postgres \
 DATABASE_URL=postgresql://user:pass@host:5432/app_db \
+FIREBASE_SERVICE_ACCOUNT_FILE=./firebase-service-account.json \
+GEMINI_API_KEY=sk-... \
 npm run build && npm start
 ```
 
-ثم اطبّق مخطط الإنتاج:
+ثم طبّق مخطط الإنتاج:
 
 ```bash
-npx drizzle-kit push   # يستخدم schema.pg.ts
-```
-
----
-
-## متغيرات البيئة
-
-| المتغيّر | الضرورة | الوصف |
-|---|---|---|
-| `DATABASE_DIALECT` | اختياري | `sqlite` (افتراضي محلي) أو `postgres`. عند غيابه: يُكتشف من `DATABASE_URL`. |
-| `SQLITE_URL` | اختياري | مسار ملف SQLite (افتراضي `file:./local.db`) |
-| `DATABASE_URL` | إنتاج | رابط PostgreSQL (يُستخدم فقط في لهجة postgres) |
-| `GEMINI_API_KEY` | اختياري | إن غاب، يعمل خط الأنابيب بـ mock حتمي. إن وُجد، يستخدم Gemini الحي. |
-| `GEMINI_LLM_MODEL` | اختياري | نموذج الإثراء (افتراضي `gemini-2.5-flash`) |
-| `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` | إنتاج Firestore | بيانات حساب الخدمة. إن غابت، يُستخدم المخزن العلائقي. |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | بديل | ملف حساب الخدمة كاملاً كـ JSON |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | اختياري | تفعيل بوابة الدخول (القسم 9). عند غيابها التطبيق مفتوح محلياً. |
-| `DEFAULT_REVIEWER_ID` | اختياري | مُعرّف المراجع الافتراضي في سجل التدقيق |
-
-> **ثوابت التضمين** (`EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS=1536`, `task types`, `SCHEMA_VERSION="v1"`) مُعرَّفة في مكان واحد فقط: [`src/config/embedding.config.ts`](src/config/embedding.config.ts). لا تُكرَّر في أي مكان.
-
----
-
-## خط أنابيب المعالجة (5 مراحل مستقلة)
-
-```
-Markdown ─→ (أ) تفكيك ─→ (ب) إثراء ─→ (ج) بناء ─→ (د) تضمين ─→ (هـ) تحقق ─→ حفظ ─→ Firestore
-            remark/mdast   LLM        شجرة+مقاطع   gemini-embedding-2   Zod         (Batched)
-            (مجاني)        تصنيف                  dim=1536             صارم
-```
-
-- **أ) التفكيك**: Parser مجاني يبني شجرة H1–H4 بأرقام الأسطر (صفر تكلفة API).
-- **ب) الإثراء**: LLM يصنّف نوع العقدة، يستخرج رقم الصفحة، ويكتب ملخصاً سياقياً + keywords.
-- **ج) البناء**: شجرة هيكلية + مقاطع استرجاع (300–500 توكن، تداخل 12%) — مع **تقسيم تلقائي** عند تجاوز حد 1MB.
-- **د) التضمين**: `gemini-embedding-2` لكل مقطع على حدة، مع batching + exponential backoff.
-- **هـ) التحقق**: Zod + فحص البُعد (1536) + العقد اليتيمة + تسلسل الصفحات + تكرار `contentHash`.
-
-كل مرحلة قابلة لإعادة التشغيل منفردة عند الفشل.
-
----
-
-## واجهات الإدارة
-
-- `/` — لوحة التحكم والمراقبة (إحصاءات، حالة الكتب، سجل المهام).
-- `/upload` — رفع Markdown مع تقدم خمس مراحل + اكتشاف الكتاب الموجود (bump/incremental).
-- `/books` — قائمة الكتب بالفلترة حسب الحالة + حذف.
-- `/books/[id]` — المراجعة البشرية: شجرة قابلة للتحرير، مقارنة قبل/بعد، نشر، إعادة تضمين، اختبار جودة 50 سؤالاً.
-- `/architecture` — توثيق المعمارية والتسليمات الهندسية.
-
-## واجهات Worker / Cron (Queue-based)
-
-| المسار | الغرض |
-|---|---|
-| `POST /api/jobs/drift` | منع الانجراف الصامت (Section 8.D) — يُعلِّم المقاطع المنحرفة تلقائياً. |
-| `POST /api/jobs/reembed` | إعادة تضمين المعلّقة فقط (Section 8.C) — `{ "bookId": "..." }`. |
-| `POST /api/jobs/retention` | تنظيف الإصدارات غير النشطة بعد 30 يوماً (Section 6). |
-| `GET  /api/schema-migration` | خطة ترحيل المخطط (Section 8.B). |
-| `POST /api/qa/[id]` / `GET` | توليد وتقييم 50 سؤالاً مرجعياً (التسليم 8). |
-
----
-
-## استراتيجية إعادة الفهرسة (Section 8)
-
-- **(أ) جزئية**: مقارنة `contentHash` قبل أي API — إعادة تضمين المتغيّر فقط ونسخ ثوابت (تكلفة صفر).
-- **(ب) ترحيل كامل**: مجموعة منفصلة `retrievalChunks_v2` عبر Worker، مع إبقاء v1 نشطة.
-- **(ج) مؤجّلة**: العقد المعدّلة يدوياً (`needsReEmbedding=true`) تُعاد دفعةً واحدة.
-- **(د) منع الانجراف**: cron يكتشف المقاطع بلا متجه/إصدار خاطئ ويُدرجها في القائمة.
-
----
-
-## الأمان (Section 9)
-
-- كل الكتابة تمر عبر Server Actions/Admin SDK فقط — لا صلاحيات كتابة من المتصفح.
-- مفاتيح Gemini و Firebase تبقى خادمية.
-- بوابة دخول اختيارية عبر `ADMIN_PASSWORD` (middleware + كوكي httpOnly).
-
----
-
-## تعليمات الإعداد بالتفصيل
-
-### الإعداد للتطوير المحلي (SQLite — صفر إعدادات)
-
-التطوير المحلي لا يتطلب أي إعداد لقاعدة البيانات — يعمل على ملف SQLite محلي تلقائياً:
-
-```bash
-# 1) تثبيت الاعتماديات
-npm install
-
-# 2) تشغيل وضع التطوير (ينشئ local.db تلقائياً عند أول تشغيل)
-npm run dev
-```
-
-لا حاجة لأي متغيرات بيئة إجبارية. عند غياب `GEMINI_API_KEY` يعمل خط الأنابيب في وضع mock حتمي (محتوى نائب)، وعند غياب بيانات Firebase يُستخدم المخزن العلائقي (SQLite) افتراضياً.
-
-### الإعداد للإنتاج (PostgreSQL)
-
-للإنتاج يُوصى باستخدام PostgreSQL عبر Drizzle ORM:
-
-```bash
-# 1) ضبط متغيرات البيئة
-export DATABASE_DIALECT=postgres
-export DATABASE_URL=postgresql://user:pass@host:5432/app_db
-export GEMINI_API_KEY=your-gemini-key
-
-# 2) تثبيت الاعتماديات والبناء
-npm install
-npm run build
-
-# 3) تطبيق مخطط الإنتاج (يستخدم src/db/schema.pg.ts)
 npx drizzle-kit push
-
-# 4) تشغيل الخادم
-npm start
 ```
 
-> ملاحظة: `drizzle.config.json` مضبوط مسبقاً على لهجة `postgresql` مع مخطط `./src/db/schema.pg.ts`. عدّل `dbCredentials.url` فيه ليتطابق مع `DATABASE_URL` الخاص بك عند تشغيل أوامر `drizzle-kit` محلياً.
-
-### الإعداد لـ Firestore (Firebase)
-
-لتفعيل التخزين الإنتاجي على Firestore + Vector Search:
-
-1. أنشئ مشروعاً على [Firebase Console](https://console.firebase.google.com/) وفعّل Firestore.
-2. من **Project Settings → Service accounts**، نزّل ملف حساب الخدمة بصيغة JSON.
-3. اختر إحدى طريقتي توفير بيانات الاعتماد (انظر [`src/lib/firebase.ts`](src/lib/firebase.ts) لترتيب الحل):
-   - **ملف على القرص**: ضع الملف في مسار `FIREBASE_SERVICE_ACCOUNT_FILE` (افتراضي `./firebase-service-account.json`).
-   - **متغير بيئة**: ضع محتوى JSON كاملاً في `FIREBASE_SERVICE_ACCOUNT_JSON`.
-   - أو متغيرات منفصلة: `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`.
-4. فعّل Vector Search وأنشئ الفهارس المطلوبة (راجع [`firestore.vector-indexes.md`](firestore.vector-indexes.md) و [`firestore.indexes.json`](firestore.indexes.json)).
-
-```bash
-# مثال على متغيرات البيئة
-FIREBASE_SERVICE_ACCOUNT_FILE=firebase-service-account.json
-# أو:
-FIREBASE_SERVICE_ACCOUNT_JSON={"projectId":"...","clientEmail":"...","privateKey":"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"}
-```
-
-> عند غياب جميع بيانات اعتماد Firebase، يتحول التطبيق تلقائياً إلى المخزن العلائقي (SQLite/PostgreSQL) دون تعطل.
+📖 للمزيد: [`docs/QUICK_START.md`](docs/QUICK_START.md)
 
 ---
 
-## تشغيل الترحيلات (Migrations)
+## 🧪 الاختبار والفحص (Testing & Quality Gates)
 
-يستخدم المشروع Drizzle Kit لإدارة مخطط قاعدة البيانات. ملف الإعداد هو [`drizzle.config.json`](drizzle.config.json).
-
-```bash
-# تطبيق المخطط مباشرةً على قاعدة البيانات (يستخدم schema.pg.ts)
-npx drizzle-kit push
-
-# أو توليد ملفات ترحيل ثم تطبيقها
-npx drizzle-kit generate
-npx drizzle-kit migrate
-```
-
-> للتطوير المحلي على SQLite لا حاجة لخطوة ترحيل يدوية — يُنشأ المخطط تلقائياً عند أول تشغيل عبر [`src/db/sqlite-init.ts`](src/db/sqlite-init.ts).
-
----
-
-## بذر بيانات تجريبية (Seed)
-
-يوفر التطبيق نقطة نهاية لبذر بيانات نموذجية لتجربة المسارات بسرعة:
-
-```bash
-# استدعاء نقطة النهاية (تنشئ كتاباً نموذجياً ومعالجته)
-curl -X POST http://localhost:3000/api/seed
-```
-
-كما تتوفر ملفات Markdown و JSON نموذجية في [`public/samples/`](public/samples/) لرفعها يدوياً من صفحة **الرفع**:
-
-- [`public/samples/math-g6-u1.md`](public/samples/math-g6-u1.md) — منهج رياضيات الصف السادس.
-- [`public/samples/physics_g12_u1.md`](public/samples/physics_g12_u1.md) — منهج فيزياء الصف الثاني عشر.
-- [`public/samples/questions_physics_2024.json`](public/samples/questions_physics_2024.json) — بنك أسئلة فيزياء.
-
----
-
-## ملاحظات النشر (Deployment)
-
-### Vercel
-
-```bash
-# أمر البناء الافتراضي
-npm run build
-# أمر التشغيل
-npm start
-```
-
-- أضف متغيرات البيئة (`DATABASE_DIALECT`, `DATABASE_URL`, `GEMINI_API_KEY`, بيانات Firebase) من لوحة Vercel → **Project Settings → Environment Variables**.
-- بما أن التطبيق يستخدم `output: "standalone"` في [`next.config.ts`](next.config.ts)، يمكن لـ Vercel استخدام البناء المستقل تلقائياً.
-
-### Google Cloud Run
-
-- استخدم `output: "standalone"` لبناء صورة Docker مستقلة (راجع [`next.config.ts`](next.config.ts)).
-- مثال على أمر البناء: `npm run build`، ثم انسخ مجلد `.next/standalone` و `.next/static` إلى الصورة.
-- مرّر متغيرات البيئة عبر `--set-env-vars` أو Secret Manager.
-- تأكد من تطبيق ترحيلات Drizzle قبل تشغيل الحاوية: `npx drizzle-kit push`.
-
-### Firebase
-
-- إن كان التطبيق يُستضاف على Firebase Hosting مع Cloud Functions، استخدم Firebase Admin SDK للوصول إلى Firestore (ببيانات الاعتماد الافتراضية للتطبيق).
-- أضف متغيرات البيئة عبر `firebase functions:config` أو ملف `.runtimeconfig.json`.
-- فعّل Vector Search وأنشئ الفهارس وفقاً لـ [`firestore.vector-indexes.md`](firestore.vector-indexes.md).
-
----
-
-## أوامر npm المتاحة
-
-| الأمر | الوصف |
+| الأمر / Command | الغرض / Purpose |
 |---|---|
-| `npm run dev` | تشغيل خادم التطوير (Next.js dev server) على المنفذ الافتراضي. |
-| `npm run build` | بناء نسخة الإنتاج من التطبيق. |
-| `npm start` | تشغيل خادم الإنتاج بعد البناء. |
-| `npm run lint` | فحص الكود عبر ESLint (يستخدم [`eslint.config.mjs`](eslint.config.mjs)). |
-| `npm run typecheck` | فحص أنواع TypeScript دون إصدار ملفات (`tsc --noEmit`). |
+| `npm run typecheck` | فحص الأنواع (TypeScript بدون emit) |
+| `npm run lint`      | فحص ESLint |
+| `npm run build`     | بناء إنتاجي كامل (Next.js) |
+| `npm start`         | تشغيل بناء الإنتاج |
+| `npm run dev`       | تشغيل التطوير مع HMR |
+
+> يوصى بتشغيل `typecheck` و `lint` قبل كل commit. CI يفترض نجاحهما.
+
+---
+
+## 🏁 نظام Feature Flags
+
+كل ميزة قابلة للتعطيل/التمكين دون كود. تُقرأ الأولوية من: **runtime override (DB)** ← **env** ← **`manifest.defaultState`**.
+
+### تفعّيل / تعطيل (Toggle)
+
+في [`.env.local`](.env.example):
+
+```bash
+FEATURE_INGESTION=enabled
+FEATURE_CURRICULUM=disabled        # تُحجب /curriculum و /api/curriculum/upload
+FEATURE_AUTH=maintenance           # قراءة فقط
+```
+
+أو برمجياً عبر [`featureFlagRegistry.setRuntimeOverride()`](src/core/feature-flags/registry.ts:35).
+
+### كيف يعمل؟
+
+1. الـ [middleware](src/middleware.ts) يستدعي `featureFlagRegistry.blockedRoutes()` ويعيد 404/503.
+2. الـ [DI bootstrap](src/core/di/bootstrap.ts) يتخطى تسجيل خدمات الميزة المعطّلة.
+3. صفحات الـ UI تقرأ `featureFlagRegistry.isEnabled(id)` وتعرض placeholder.
+
+> انظر [`docs/STRUCTURE.md`](docs/STRUCTURE.md#feature-flags) للتفاصيل والأمثلة الكاملة.
+
+---
+
+## 💉 حاوية حقن التبعيات (DI Container)
+
+[`DIContainer`](src/core/di/container.ts) — حاوية بسيطة قائمة على `Symbol` tokens:
+
+```typescript
+import { container, TOKENS } from "@/core";
+import type { ISearchService } from "@/features/search/core/search.interface";
+
+const search = container.resolve<ISearchService>(TOKENS.ISearchService);
+const results = await search.search({ query: "قانون نيوتن", mode: "hybrid" });
+```
+
+- **Singleton** افتراضياً (مُنشأ مرة، مُعاد للجميع).
+- **Transient / Request** متاح عبر [`Lifecycle`](src/core/di/lifecycle.ts).
+- **Scopes** متاحة عبر `container.createScope()` (مفيدة للاختبارات).
+- التسجيل يحدث تلقائياً في [`bootstrapContainer()`](src/core/di/bootstrap.ts) عند بدء التطبيق، بناءً على الـ manifests المسجّلة في [`manifests.ts`](src/core/feature-flags/manifests.ts).
+
+---
+
+## 🤝 المساهمة (Contributing)
+
+1. اقرأ [`docs/STRUCTURE.md`](docs/STRUCTURE.md) لفهم الطبقات وقواعد الاستيراد.
+2. لميزة جديدة: اتبع الدليل خطوة بخطوة في [`docs/ADDING_A_FEATURE.md`](docs/ADDING_A_FEATURE.md).
+3. احترم **اتجاه التبعيات**: `ui → domain → data → core` (لا استيراد عكسي).
+4. لا تستورد من ميزة أخرى إلا عبر **واجهة معلنة** في `core/*interface.ts`.
+5. سجّل الميزة في [`manifests.ts`](src/core/feature-flags/manifests.ts) و [`env.ts`](src/core/config/env.ts).
+6. أضف `FEATURE_<NAME>` إلى [`.env.example`](.env.example).
+
+---
+
+## 📚 الوثائق (Documentation)
+
+| المستند / Doc | الغرض / Purpose |
+|---|---|
+| [`README.md`](README.md) | هذا الملف — نظرة عامة + Quick Start |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | التصميم المعماري الكامل (Motivation, Layers, DAG) |
+| [`docs/STRUCTURE.md`](docs/STRUCTURE.md) | مرجع بنية المجلدات + قواعد الاستيراد + Feature Flags + DI |
+| [`docs/QUICK_START.md`](docs/QUICK_START.md) | دليل مطور جديد — تشغيل + أمثلة |
+| [`docs/ADDING_A_FEATURE.md`](docs/ADDING_A_FEATURE.md) | خطوة بخطوة لإضافة ميزة جديدة |
+| `src/features/*/README.md` | توثيق كل ميزة على حدة |
+
+---
+
+## 🪪 الترخيص (License)
+
+خاص (Private / Internal). جميع الحقوق محفوظة © 2026.
+
+> **Project:** `StudyAI-Yemen` · **Version:** `v1.1.9` · **Author:** Ahmed Almaghz

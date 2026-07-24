@@ -1,19 +1,7 @@
-import { NextResponse } from "next/server";
-import { runDriftCheck } from "@/lib/service";
-
-export const dynamic = "force-dynamic";
-
 /**
- * Silent-drift prevention job (Section 8.D). Intended to be invoked by a
- * scheduled job / cron. Scans every retrieval chunk for a missing or
- * version-mismatched embedding and returns the list for re-embedding queueing.
+ * Re-export shim — `/api/jobs/drift` is now implemented by
+ * `@/features/storage-admin/api/drift.route`. The original
+ * `lib/service.ts` `runDriftCheck` is still the underlying engine;
+ * this shim only delegates the HTTP layer to the feature module.
  */
-export async function POST() {
-  const res = await runDriftCheck();
-  return NextResponse.json({ ok: true, ...res });
-}
-
-export async function GET() {
-  const res = await runDriftCheck();
-  return NextResponse.json({ ok: true, ...res });
-}
+export { GET, POST } from "@/features/storage-admin/api/drift.route";
