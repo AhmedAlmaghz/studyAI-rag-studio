@@ -2,7 +2,7 @@ import { estimateTokens, sha256 } from "@/lib/util";
 import type { SectionType } from "@/lib/domain";
 
 /**
- * Semantic chunker (Stage C, part 2). Produces 300-500 token retrieval chunks
+ * Semantic chunker (Stage C, part 2). Produces 500-800 token retrieval chunks
  * with ~12% overlap, but never breaks a sentence or separates a question from
  * its answer. Boundaries are chosen at paragraph/sentence edges.
  */

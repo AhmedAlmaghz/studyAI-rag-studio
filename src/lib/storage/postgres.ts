@@ -410,6 +410,8 @@ export class PostgresRepository implements StorageRepository {
         );
       }
       if (input.setActive) {
+        // Version ID format: `${bookId}#v${version}` — the single canonical
+        // format generated here and matched by setActiveVersion() below.
         await tx
           .insert(bookVersions)
           .values({

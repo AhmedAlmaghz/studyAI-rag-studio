@@ -119,3 +119,140 @@ Markdown ─→ (أ) تفكيك ─→ (ب) إثراء ─→ (ج) بناء ─�
 - كل الكتابة تمر عبر Server Actions/Admin SDK فقط — لا صلاحيات كتابة من المتصفح.
 - مفاتيح Gemini و Firebase تبقى خادمية.
 - بوابة دخول اختيارية عبر `ADMIN_PASSWORD` (middleware + كوكي httpOnly).
+
+---
+
+## تعليمات الإعداد بالتفصيل
+
+### الإعداد للتطوير المحلي (SQLite — صفر إعدادات)
+
+التطوير المحلي لا يتطلب أي إعداد لقاعدة البيانات — يعمل على ملف SQLite محلي تلقائياً:
+
+```bash
+# 1) تثبيت الاعتماديات
+npm install
+
+# 2) تشغيل وضع التطوير (ينشئ local.db تلقائياً عند أول تشغيل)
+npm run dev
+```
+
+لا حاجة لأي متغيرات بيئة إجبارية. عند غياب `GEMINI_API_KEY` يعمل خط الأنابيب في وضع mock حتمي (محتوى نائب)، وعند غياب بيانات Firebase يُستخدم المخزن العلائقي (SQLite) افتراضياً.
+
+### الإعداد للإنتاج (PostgreSQL)
+
+للإنتاج يُوصى باستخدام PostgreSQL عبر Drizzle ORM:
+
+```bash
+# 1) ضبط متغيرات البيئة
+export DATABASE_DIALECT=postgres
+export DATABASE_URL=postgresql://user:pass@host:5432/app_db
+export GEMINI_API_KEY=your-gemini-key
+
+# 2) تثبيت الاعتماديات والبناء
+npm install
+npm run build
+
+# 3) تطبيق مخطط الإنتاج (يستخدم src/db/schema.pg.ts)
+npx drizzle-kit push
+
+# 4) تشغيل الخادم
+npm start
+```
+
+> ملاحظة: `drizzle.config.json` مضبوط مسبقاً على لهجة `postgresql` مع مخطط `./src/db/schema.pg.ts`. عدّل `dbCredentials.url` فيه ليتطابق مع `DATABASE_URL` الخاص بك عند تشغيل أوامر `drizzle-kit` محلياً.
+
+### الإعداد لـ Firestore (Firebase)
+
+لتفعيل التخزين الإنتاجي على Firestore + Vector Search:
+
+1. أنشئ مشروعاً على [Firebase Console](https://console.firebase.google.com/) وفعّل Firestore.
+2. من **Project Settings → Service accounts**، نزّل ملف حساب الخدمة بصيغة JSON.
+3. اختر إحدى طريقتي توفير بيانات الاعتماد (انظر [`src/lib/firebase.ts`](src/lib/firebase.ts) لترتيب الحل):
+   - **ملف على القرص**: ضع الملف في مسار `FIREBASE_SERVICE_ACCOUNT_FILE` (افتراضي `./firebase-service-account.json`).
+   - **متغير بيئة**: ضع محتوى JSON كاملاً في `FIREBASE_SERVICE_ACCOUNT_JSON`.
+   - أو متغيرات منفصلة: `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`.
+4. فعّل Vector Search وأنشئ الفهارس المطلوبة (راجع [`firestore.vector-indexes.md`](firestore.vector-indexes.md) و [`firestore.indexes.json`](firestore.indexes.json)).
+
+```bash
+# مثال على متغيرات البيئة
+FIREBASE_SERVICE_ACCOUNT_FILE=firebase-service-account.json
+# أو:
+FIREBASE_SERVICE_ACCOUNT_JSON={"projectId":"...","clientEmail":"...","privateKey":"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"}
+```
+
+> عند غياب جميع بيانات اعتماد Firebase، يتحول التطبيق تلقائياً إلى المخزن العلائقي (SQLite/PostgreSQL) دون تعطل.
+
+---
+
+## تشغيل الترحيلات (Migrations)
+
+يستخدم المشروع Drizzle Kit لإدارة مخطط قاعدة البيانات. ملف الإعداد هو [`drizzle.config.json`](drizzle.config.json).
+
+```bash
+# تطبيق المخطط مباشرةً على قاعدة البيانات (يستخدم schema.pg.ts)
+npx drizzle-kit push
+
+# أو توليد ملفات ترحيل ثم تطبيقها
+npx drizzle-kit generate
+npx drizzle-kit migrate
+```
+
+> للتطوير المحلي على SQLite لا حاجة لخطوة ترحيل يدوية — يُنشأ المخطط تلقائياً عند أول تشغيل عبر [`src/db/sqlite-init.ts`](src/db/sqlite-init.ts).
+
+---
+
+## بذر بيانات تجريبية (Seed)
+
+يوفر التطبيق نقطة نهاية لبذر بيانات نموذجية لتجربة المسارات بسرعة:
+
+```bash
+# استدعاء نقطة النهاية (تنشئ كتاباً نموذجياً ومعالجته)
+curl -X POST http://localhost:3000/api/seed
+```
+
+كما تتوفر ملفات Markdown و JSON نموذجية في [`public/samples/`](public/samples/) لرفعها يدوياً من صفحة **الرفع**:
+
+- [`public/samples/math-g6-u1.md`](public/samples/math-g6-u1.md) — منهج رياضيات الصف السادس.
+- [`public/samples/physics_g12_u1.md`](public/samples/physics_g12_u1.md) — منهج فيزياء الصف الثاني عشر.
+- [`public/samples/questions_physics_2024.json`](public/samples/questions_physics_2024.json) — بنك أسئلة فيزياء.
+
+---
+
+## ملاحظات النشر (Deployment)
+
+### Vercel
+
+```bash
+# أمر البناء الافتراضي
+npm run build
+# أمر التشغيل
+npm start
+```
+
+- أضف متغيرات البيئة (`DATABASE_DIALECT`, `DATABASE_URL`, `GEMINI_API_KEY`, بيانات Firebase) من لوحة Vercel → **Project Settings → Environment Variables**.
+- بما أن التطبيق يستخدم `output: "standalone"` في [`next.config.ts`](next.config.ts)، يمكن لـ Vercel استخدام البناء المستقل تلقائياً.
+
+### Google Cloud Run
+
+- استخدم `output: "standalone"` لبناء صورة Docker مستقلة (راجع [`next.config.ts`](next.config.ts)).
+- مثال على أمر البناء: `npm run build`، ثم انسخ مجلد `.next/standalone` و `.next/static` إلى الصورة.
+- مرّر متغيرات البيئة عبر `--set-env-vars` أو Secret Manager.
+- تأكد من تطبيق ترحيلات Drizzle قبل تشغيل الحاوية: `npx drizzle-kit push`.
+
+### Firebase
+
+- إن كان التطبيق يُستضاف على Firebase Hosting مع Cloud Functions، استخدم Firebase Admin SDK للوصول إلى Firestore (ببيانات الاعتماد الافتراضية للتطبيق).
+- أضف متغيرات البيئة عبر `firebase functions:config` أو ملف `.runtimeconfig.json`.
+- فعّل Vector Search وأنشئ الفهارس وفقاً لـ [`firestore.vector-indexes.md`](firestore.vector-indexes.md).
+
+---
+
+## أوامر npm المتاحة
+
+| الأمر | الوصف |
+|---|---|
+| `npm run dev` | تشغيل خادم التطوير (Next.js dev server) على المنفذ الافتراضي. |
+| `npm run build` | بناء نسخة الإنتاج من التطبيق. |
+| `npm start` | تشغيل خادم الإنتاج بعد البناء. |
+| `npm run lint` | فحص الكود عبر ESLint (يستخدم [`eslint.config.mjs`](eslint.config.mjs)). |
+| `npm run typecheck` | فحص أنواع TypeScript دون إصدار ملفات (`tsc --noEmit`). |

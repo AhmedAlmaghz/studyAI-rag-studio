@@ -7,6 +7,12 @@ let _apiKey: string | null = null;
 let _llmModel: string | null = null;
 let _clientVersion = 0; // bumped whenever the key changes so ai.ts rebuilds
 
+/**
+ * Default LLM model used for semantic enrichment. "gemini-2.5-flash" is the
+ * conservative/correct model name (there is no real "gemini-3.5-flash" model).
+ */
+export const DEFAULT_LLM_MODEL = "gemini-2.5-flash";
+
 export function setRuntimeGeminiKey(key: string | null): void {
   _apiKey = key;
   _clientVersion++;
@@ -20,7 +26,7 @@ export function getGeminiApiKey(): string | null {
   return k && k.trim() ? k.trim() : null;
 }
 export function getLlmModel(): string {
-  return (_llmModel ?? process.env.GEMINI_LLM_MODEL ?? "gemini-3.5-flash-lite").trim();
+  return (_llmModel ?? process.env.GEMINI_LLM_MODEL ?? DEFAULT_LLM_MODEL).trim();
 }
 export function aiClientVersion(): number {
   return _clientVersion;

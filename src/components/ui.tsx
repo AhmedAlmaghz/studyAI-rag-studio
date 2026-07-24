@@ -19,9 +19,8 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
-        TONES[tone] ?? TONES.slate
-      }`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone] ?? TONES.slate
+        }`}
     >
       {children}
     </span>
@@ -52,6 +51,17 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
+const STAT_TONE_CLASSES: Record<string, string> = {
+  slate: "bg-slate-400",
+  blue: "bg-blue-400",
+  green: "bg-emerald-400",
+  emerald: "bg-emerald-400",
+  amber: "bg-amber-400",
+  red: "bg-rose-400",
+  rose: "bg-rose-400",
+  violet: "bg-violet-400",
+};
+
 export function StatCard({
   label,
   value,
@@ -63,12 +73,13 @@ export function StatCard({
   hint?: string;
   tone?: string;
 }) {
+  const toneClass = STAT_TONE_CLASSES[tone] ?? STAT_TONE_CLASSES.slate;
   return (
     <Card>
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-1 text-3xl font-bold text-slate-900">{value}</p>
       {hint ? <p className="mt-1 text-xs text-slate-400">{hint}</p> : null}
-      <span className={`mt-3 block h-1 w-10 rounded-full bg-${tone}-400`} />
+      <span className={`mt-3 block h-1 w-10 rounded-full ${toneClass}`} />
     </Card>
   );
 }

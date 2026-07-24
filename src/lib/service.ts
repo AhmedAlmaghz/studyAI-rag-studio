@@ -211,8 +211,13 @@ async function processIncremental(
   // Build nodes + chunk SPECS without spending embedding budget.
   const res = await runPipeline(meta, input.files, { embed: false });
   const oldLite = await repo.listChunks(existing.id);
-  // We need old embeddings to copy — fetch full chunks via drift scan shape is lite only.
-  // For reuse we compare by hash; actual vector copy happens through stored data.
+  // `listChunks` returns `LiteChunk` (no embedding vector) for both the SQL and
+  // Firestore backends, and the repository interface exposes no method to fetch
+  // the actual stored vectors. `applyVectorReuse` only copies a vector when the
+  // old chunk carries a full 1536-dim embedding, so passing empty embeddings
+  // makes it a no-op. We therefore skip vector reuse entirely and re-embed every
+  // chunk below; the hash-based plan is still computed so the cost note reflects
+  // how many chunks *would* have been reused if vectors were available.
   const oldByHash = new Map<string, RetrievalChunk>();
   for (const c of oldLite) {
     oldByHash.set(c.contentHash, {
@@ -221,7 +226,6 @@ async function processIncremental(
       taskTypeUsed: "RETRIEVAL_DOCUMENT",
     });
   }
-  void oldByHash;
 
   const plan = planIncremental(res.chunks, oldByHash);
 
@@ -242,7 +246,10 @@ async function processIncremental(
     }
   }
 
-  applyVectorReuse(res.chunks, oldByHash);
+  // Vector reuse is skipped: old embeddings are not available via the
+  // repository (listChunks returns LiteChunk without vectors), so
+  // applyVectorReuse would be a no-op. All chunks are re-embedded above.
+  void applyVectorReuse;
   const v = runValidation(res.nodes, res.chunks, true);
   res.findings = v.findings;
   const validateStage = res.stageResults.find((s) => s.stage === "validate");
@@ -313,6 +320,8 @@ export async function publishBook(bookId: string, reviewerId = REVIEWER()): Prom
   if (missingEmbed) return { ok: false, reason: "بعض المقاطع بلا متجه — أعد التضمين أولًا" };
   if (v.errors.length) return { ok: false, reason: `تحقق النشر فشل: ${v.errors[0]}` };
 
+  // Version ID format is `${bookId}#v${version}` — the single canonical format
+  // used everywhere versions are stored/looked up (postgres.ts, firestore.ts).
   await repo.setActiveVersion(bookId, `${bookId}#v${book.version}`, reviewerId);
   await repo.appendAudit({ bookId, reviewerId, action: "book.publish", diff: { version: book.version } });
   // mark published by re-saving book with published status

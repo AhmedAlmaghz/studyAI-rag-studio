@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, SectionTitle, Badge } from "@/components/ui";
 import type { BackendChoice } from "@/lib/storage-runtime";
+import { DEFAULT_LLM_MODEL } from "@/lib/ai-config";
 
 interface Initial {
   activeBackend: BackendChoice;
@@ -22,7 +23,7 @@ export default function SettingsForm({ initial }: { initial: Initial }) {
   const [backend, setBackend] = useState<BackendChoice>(initial.activeBackend);
   const [sa, setSa] = useState("");
   const [geminiKey, setGeminiKey] = useState("");
-  const [llmModel, setLlmModel] = useState(initial.geminiLlmModel || "gemini-2.5-flash");
+  const [llmModel, setLlmModel] = useState(initial.geminiLlmModel || DEFAULT_LLM_MODEL);
   const [busy, setBusy] = useState<null | "save" | "test" | "testGemini">(null);
   const [msg, setMsg] = useState("");
 
@@ -312,9 +313,8 @@ function BackendOption({
     <button
       type="button"
       onClick={onClick}
-      className={`relative rounded-xl border p-4 text-right transition ${
-        active ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500" : "border-slate-200 bg-white hover:border-slate-300"
-      }`}
+      className={`relative rounded-xl border p-4 text-right transition ${active ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500" : "border-slate-200 bg-white hover:border-slate-300"
+        }`}
     >
       {recommended ? (
         <span className="absolute left-3 top-3 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">

@@ -6,3 +6,18 @@ firebase-service-account.json
 .next
 dist
 build
+
+# Database files (SQLite local dev)
+local.db
+local.db-shm
+local.db-wal
+*.db
+*.db-shm
+*.db-wal
+
+# Build / lint / typecheck artifacts
+build_final.txt
+eslint_final.txt
+tsc_final.txt
+tsc_check.txt
+tsconfig.tsbuildinfo

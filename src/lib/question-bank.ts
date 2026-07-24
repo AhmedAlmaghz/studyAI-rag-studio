@@ -13,6 +13,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { questionBankSubjects, questionBankSections, questionBankQuestions } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
+import { SUBJECTS, GRADES, COUNTRIES } from "@/lib/domain";
 
 /* ----------------------------- Zod schemas ----------------------------- */
 
@@ -105,6 +106,22 @@ export async function importQuestionBank(
     const countryId = meta.countryId ?? "ye";
     const gradeId = meta.gradeId ?? "g12_sc";
 
+    // Foreign-key validation: verify the referenced subject, grade, and country
+    // exist in the canonical catalogs (domain.ts) before any DB write. This
+    // prevents orphaned question banks pointing at non-existent catalog rows.
+    // The catalogs are static CatalogItem[] arrays (no separate DB tables), so
+    // we validate against the in-memory source of truth which is shared by both
+    // the SQLite and PostgreSQL backends.
+    if (!SUBJECTS.some((s) => s.id === data.subject_id)) {
+        throw new Error("Subject not found: " + data.subject_id);
+    }
+    if (!GRADES.some((g) => g.id === gradeId)) {
+        throw new Error("Grade not found: " + gradeId);
+    }
+    if (!COUNTRIES.some((c) => c.id === countryId)) {
+        throw new Error("Country not found: " + countryId);
+    }
+
     return db.transaction(async (tx) => {
         /* ----- subject (upsert) ----- */
         const existingSubjectRows = await tx
@@ -144,6 +161,13 @@ export async function importQuestionBank(
             .select({ id: questionBankSections.id })
             .from(questionBankSections)
             .where(eq(questionBankSections.subjectId, data.subject_id));
+
+        // Track how many sections already existed before the re-insert so the
+        // result can report "updated" vs "created" accurately. A section counts
+        // as updated when its id was already present in the prior dataset.
+        const existingSectionIds = new Set(existingSections.map((s) => s.id));
+        const sectionsUpdated = data.sections.filter((s) => existingSectionIds.has(s.id)).length;
+        const sectionsCreated = data.sections.length - sectionsUpdated;
 
         if (existingSections.length > 0) {
             await tx
@@ -235,8 +259,8 @@ export async function importQuestionBank(
 
         return {
             subjectId: data.subject_id,
-            sectionsCreated: data.sections.length,
-            sectionsUpdated: 0,
+            sectionsCreated,
+            sectionsUpdated,
             questionsCreated,
             questionsUpdated,
             totalQuestions: data.questions.length,

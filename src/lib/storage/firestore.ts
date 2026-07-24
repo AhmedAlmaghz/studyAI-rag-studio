@@ -207,6 +207,8 @@ export class FirestoreRepository implements StorageRepository {
 
     // Phase 5 - mark this version active (on publish)
     if (input.setActive) {
+      // Version ID format: `${bookId}#v${version}` — the single canonical
+      // format generated here and matched by setActiveVersion() below.
       await this.commitBatched(
         [
           (b) =>

@@ -1,7 +1,7 @@
 {
   "name": "ٍStudyAI-Yemen",
-  "version": "v1.1.5",
-  "auther" : "Ahmed Almaghz",
+  "version": "v1.1.9",
+  "author": "Ahmed Almaghz",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,7 +13,6 @@
   "dependencies": {
     "@google/genai": "^2.12.0",
     "@libsql/client": "^0.17.4",
-    "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
     "firebase-admin": "^14.2.0",
     "gray-matter": "^4.0.3",
