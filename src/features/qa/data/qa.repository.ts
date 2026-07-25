@@ -53,11 +53,37 @@ export class QaRepository {
      * `listChunks` because that returns `LiteChunk` (no vector).
      */
     async loadActiveVersionChunks(bookId: string): Promise<RetrievalChunk[]> {
+        // ====== DIAGNOSTIC START ======
+        const allChunksForBook = await db
+            .select()
+            .from(chunksTable)
+            .where(eq(chunksTable.bookId, bookId));
+        const versionSet = new Set(allChunksForBook.map((r) => r.version));
+        const withEmbedding = allChunksForBook.filter((r) => r.embedding && Array.isArray(r.embedding) && r.embedding.length > 0);
+        const withFullEmbedding = withEmbedding.filter((r) => r.embedding !== null && r.embedding.length === 1536);
+        console.log(`[QA-DIAG-DB] Book ${bookId}:`);
+        console.log(`[QA-DIAG-DB] All chunks for book: ${allChunksForBook.length}`);
+        console.log(`[QA-DIAG-DB] Distinct versions in DB: [${Array.from(versionSet).join(", ")}]`);
+        console.log(`[QA-DIAG-DB] Chunks with non-empty embedding: ${withEmbedding.length}`);
+        console.log(`[QA-DIAG-DB] Chunks with 1536-dim embedding: ${withFullEmbedding.length}`);
+        if (allChunksForBook.length > 0) {
+            const sample = allChunksForBook.slice(0, 2).map((r) => ({
+                id: (r as Record<string, unknown>).id ?? (r as Record<string, unknown>).chunkId,
+                version: r.version,
+                hasEmbedding: Array.isArray(r.embedding),
+                embeddingLength: Array.isArray(r.embedding) ? r.embedding.length : 0,
+            }));
+            console.log(`[QA-DIAG-DB] Sample chunks:`, JSON.stringify(sample, null, 2));
+        }
+        // ====== DIAGNOSTIC END ======
+
         const maxRow = await db
             .select({ v: sql<number>`max(${chunksTable.version})` })
             .from(chunksTable)
             .where(eq(chunksTable.bookId, bookId));
         const activeVersion = (maxRow[0]?.v as number | undefined) ?? undefined;
+        console.log(`[QA-DIAG-DB] Active version resolved: ${activeVersion}`);
+
         const rows = await db
             .select()
             .from(chunksTable)
@@ -66,8 +92,9 @@ export class QaRepository {
                     ? and(eq(chunksTable.bookId, bookId), eq(chunksTable.version, activeVersion))
                     : eq(chunksTable.bookId, bookId),
             );
-        return rows
-            .filter((r) => r.embedding && r.embedding.length === 1536)
-            .map((r) => ({ ...(r as unknown as RetrievalChunk), embedding: r.embedding as number[] }));
+        console.log(`[QA-DIAG-DB] Rows after version filter: ${rows.length}`);
+        const filtered = rows.filter((r) => r.embedding && r.embedding.length === 1536);
+        console.log(`[QA-DIAG-DB] Rows after 1536-dim filter: ${filtered.length}`);
+        return filtered.map((r) => ({ ...(r as unknown as RetrievalChunk), embedding: r.embedding as number[] }));
     }
 }

@@ -136,8 +136,8 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
                     <Card>
                         <SectionTitle>سجل المراجعة</SectionTitle>
                         <ul className="space-y-1 text-xs text-slate-500">
-                            {(audit as Array<{ id: string; reviewerId: string; action: string; createdAt: string }>).slice(0, 12).map((a) => (
-                                <li key={a.id}>
+                            {(audit as Array<{ id?: string; reviewerId: string; action: string; createdAt: string }>).slice(0, 12).map((a, idx) => (
+                                <li key={a.id ?? `audit-${idx}-${a.createdAt}`}>
                                     {a.createdAt} — {a.reviewerId} — {a.action}
                                 </li>
                             ))}

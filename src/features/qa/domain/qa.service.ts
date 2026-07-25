@@ -121,10 +121,44 @@ export class QaService implements IQaService {
             const detail = await getBookDetail(bookId);
             for (const n of detail.nodes) nodePath.set(n.id, n.path);
 
+            // ====== DIAGNOSTIC LOGGING START ======
+            const chunksWithEmbedding = scored.filter((c) => Array.isArray(c.embedding) && c.embedding.length > 0);
+            const chunksWithoutEmbedding = scored.length - chunksWithEmbedding.length;
+            const orphanChunks = scored.filter((c) => !nodePath.has(c.sourceNodeId));
+            const uniqueExpectedPaths = [...new Set(questions.map((q) => q.expectedPath).filter(Boolean))];
+            const uniqueChunkPaths = [...new Set(scored.map((c) => nodePath.get(c.sourceNodeId)).filter(Boolean))];
+
+            console.log("[QA-DIAG] === Evaluation Diagnostics ===");
+            console.log(`[QA-DIAG] Book: ${bookId}`);
+            console.log(`[QA-DIAG] Reference questions: ${questions.length}`);
+            console.log(`[QA-DIAG] Active version chunks (total): ${scored.length}`);
+            console.log(`[QA-DIAG] Chunks WITH embedding: ${chunksWithEmbedding.length}`);
+            console.log(`[QA-DIAG] Chunks WITHOUT embedding: ${chunksWithoutEmbedding}`);
+            console.log(`[QA-DIAG] Detail nodes (for path lookup): ${detail.nodes.length}`);
+            console.log(`[QA-DIAG] Orphan chunks (sourceNodeId not in nodes): ${orphanChunks.length}`);
+            if (orphanChunks.length > 0) {
+                console.log(`[QA-DIAG] Orphan sample (first 3):`, orphanChunks.slice(0, 3).map((c) => ({
+                    chunkId: c.chunkId,
+                    sourceNodeId: c.sourceNodeId,
+                    resolvedPath: nodePath.get(c.sourceNodeId) ?? "(empty)",
+                })));
+            }
+            console.log(`[QA-DIAG] Unique expectedPaths in questions (${uniqueExpectedPaths.length}):`, uniqueExpectedPaths.slice(0, 5));
+            console.log(`[QA-DIAG] Unique chunk paths in DB (${uniqueChunkPaths.length}):`, uniqueChunkPaths.slice(0, 5));
+            // Detect path overlap
+            const overlap = uniqueExpectedPaths.filter((p) => uniqueChunkPaths.some((cp) => cp && p && cp.startsWith(p)));
+            console.log(`[QA-DIAG] Expected paths that match some chunk path (startsWith): ${overlap.length}/${uniqueExpectedPaths.length}`);
+            if (overlap.length === 0 && uniqueExpectedPaths.length > 0 && uniqueChunkPaths.length > 0) {
+                console.log(`[QA-DIAG] ⚠️ NO PATH OVERLAP DETECTED. Sample expectedPath: "${uniqueExpectedPaths[0]}"`);
+                console.log(`[QA-DIAG] ⚠️ Sample chunkPath: "${uniqueChunkPaths[0]}"`);
+            }
+            // ====== DIAGNOSTIC LOGGING END ======
+
             let hits = 0;
             let mrrSum = 0;
             let evaluated = 0;
             const sample: QaSampleEntry[] = [];
+            let firstSampleLogged = false;
 
             for (const q of questions.slice(0, 50)) {
                 const qvec = await embedQuery(q.question);
@@ -133,13 +167,33 @@ export class QaService implements IQaService {
                     .sort((a, b) => b.s - a.s)
                     .slice(0, 5);
                 const topPath = ranked[0]?.path ?? null;
+                const topScore = ranked[0]?.s ?? null;
                 const hit = !!q.expectedPath && ranked.some((r) => r.path.startsWith(q.expectedPath!));
                 if (hit) hits++;
                 const rank = ranked.findIndex((r) => q.expectedPath && r.path.startsWith(q.expectedPath!));
                 if (rank >= 0) mrrSum += 1 / (rank + 1);
                 evaluated++;
                 if (sample.length < 8) sample.push({ q: q.question, expected: q.expectedPath, top: topPath, hit });
+
+                // Log first question in full detail
+                if (!firstSampleLogged) {
+                    firstSampleLogged = true;
+                    console.log(`[QA-DIAG] === First Question Detail ===`);
+                    console.log(`[QA-DIAG] Q: "${q.question}"`);
+                    console.log(`[QA-DIAG] Expected path: "${q.expectedPath}"`);
+                    console.log(`[QA-DIAG] Top 5 ranked:`, ranked.map((r, i) => ({
+                        rank: i,
+                        score: r.s.toFixed(4),
+                        path: r.path || "(empty)",
+                        hit_match: r.path.startsWith(q.expectedPath ?? ""),
+                    })));
+                    console.log(`[QA-DIAG] Result: hit=${hit}, topPath="${topPath}", topScore=${topScore?.toFixed(4)}`);
+                }
             }
+
+            console.log(`[QA-DIAG] === Final Results ===`);
+            console.log(`[QA-DIAG] Evaluated: ${evaluated}, Hits: ${hits}, MRR sum: ${mrrSum.toFixed(3)}`);
+            console.log(`[QA-DIAG] Hit-Rate@5: ${evaluated ? (hits / evaluated).toFixed(3) : 0}, MRR: ${evaluated ? (mrrSum / evaluated).toFixed(3) : 0}`);
 
             return {
                 ok: true,
@@ -150,6 +204,7 @@ export class QaService implements IQaService {
                 sample,
             };
         } catch (e) {
+            console.error(`[QA-DIAG] ❌ Evaluation failed:`, e);
             return {
                 ok: false,
                 evaluated: 0,
