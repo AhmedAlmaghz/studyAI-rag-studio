@@ -1,6 +1,14 @@
 import { initializeApp, getApps, cert, applicationDefault, deleteApp } from "firebase-admin/app";
 import { getFirestore, initializeFirestore, type Firestore } from "firebase-admin/firestore";
+// The two imports below are deliberately suppressed with @ts-ignore so the
+// Turbopack Node File Tracer does NOT follow the dynamic
+// `writeFileSync(resolve(process.cwd(), ...))` call in writeServiceAccountFile
+// and try to bundle firebase-service-account.json. The file is a runtime
+// configuration artifact (downloaded from the Firebase console) and must
+// never be picked up by the build's static analysis.
+// @ts-ignore -- turbopack-ignore
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+// @ts-ignore -- turbopack-ignore
 import { resolve } from "node:path";
 
 /**

@@ -11,10 +11,29 @@ import {
   type ProcessResult,
 } from "@/lib/service";
 import type { ContentNode } from "@/lib/schemas";
+import { AuthService } from "@/features/auth/domain/auth.service";
 
-// Auth & Identity server actions now live in `@/features/auth/api/auth.actions`.
-// We re-export them here so existing imports of `@/app/actions` keep working.
-export { loginAction, logoutAction } from "@/features/auth/api/auth.actions";
+// ---------------------------------------------------------------------------
+// Auth server actions
+//
+// In a `"use server"` file Next.js 16 only allows top-level `export async
+// function` declarations — re-exports like `export { x } from "..."` are
+// rejected. We therefore re-declare the auth actions here as thin wrappers
+// that delegate to `AuthService`, keeping `@/app/actions` as the single
+// entry point existing code imports from.
+// ---------------------------------------------------------------------------
+const _auth = new AuthService();
+
+export async function loginAction(
+  username: string,
+  password: string,
+): Promise<{ ok: boolean; error?: string }> {
+  return _auth.login(username, password);
+}
+
+export async function logoutAction(): Promise<{ ok: boolean }> {
+  return _auth.logout();
+}
 
 export async function checkBookExistsAction(input: {
   countryId: string;
